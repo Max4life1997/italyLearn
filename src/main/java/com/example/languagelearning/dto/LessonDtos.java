@@ -1,6 +1,7 @@
 package com.example.languagelearning.dto;
 
 import com.example.languagelearning.entity.Lesson;
+import com.example.languagelearning.entity.LessonTestResult;
 import com.example.languagelearning.entity.Level;
 import com.example.languagelearning.entity.Word;
 
@@ -77,5 +78,16 @@ public class LessonDtos {
             int correct,
             int wrong,
             double accuracy
-    ) {}
+    ) {
+        public static LessonTestResultResponse from(LessonTestResult result) {
+            return new LessonTestResultResponse(
+                    result.getId(),
+                    result.getLesson().getId(),
+                    result.getTotal(),
+                    result.getCorrect(),
+                    result.getWrong(),
+                    result.getAccuracy()
+            );
+        }
+    }
 }

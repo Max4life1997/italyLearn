@@ -3,12 +3,14 @@ package com.example.languagelearning.service;
 import com.example.languagelearning.dto.LessonDtos;
 import com.example.languagelearning.entity.Language;
 import com.example.languagelearning.entity.Lesson;
+import com.example.languagelearning.entity.LessonTestResult;
 import com.example.languagelearning.entity.Role;
 import com.example.languagelearning.entity.User;
 import com.example.languagelearning.entity.Word;
 import com.example.languagelearning.exception.ApiException;
 import com.example.languagelearning.repository.LanguageRepository;
 import com.example.languagelearning.repository.LessonRepository;
+import com.example.languagelearning.repository.LessonTestResultRepository;
 import com.example.languagelearning.repository.WordRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -23,6 +25,7 @@ public class LessonService {
 
     private final LessonRepository lessonRepository;
     private final LanguageRepository languageRepository;
+    private final LessonTestResultRepository lessonTestResultRepository;
     private final WordRepository wordRepository;
     private final UserService userService;
 
@@ -108,5 +111,111 @@ public class LessonService {
                 .stream()
                 .map(LessonDtos.LessonResponse::from)
                 .toList();
+    }
+
+    public LessonDtos.LessonTestResultResponse submitLessonTest(
+            Long lessonId,
+            LessonDtos.SubmitLessonTestRequest request
+    ) {
+        User student = userService.currentUser();
+
+        if (student.getRole() != Role.STUDENT) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only STUDENT can pass lesson test");
+        }
+
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Lesson not found"));
+
+        if (!lesson.getStudent().getId().equals(student.getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "This lesson is not assigned to current student");
+        }
+
+        int total = request.answers().size();
+        int correct = 0;
+
+        for (LessonDtos.AnswerRequest answer : request.answers()) {
+            Word word = lesson.getWords()
+                    .stream()
+                    .filter(w -> w.getId().equals(answer.wordId()))
+                    .findFirst()
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Word is not in this lesson"));
+
+            if (isAnswerCorrect(answer.answer(), word.getTranslation())) {
+                correct++;
+            }
+        }
+
+        int wrong = total - correct;
+        double accuracy = total == 0
+                ? 0
+                : Math.round(((double) correct / total) * 10000.0) / 100.0;
+
+        LessonTestResult result = lessonTestResultRepository.save(
+                LessonTestResult.builder()
+                        .lesson(lesson)
+                        .student(student)
+                        .total(total)
+                        .correct(correct)
+                        .wrong(wrong)
+                        .accuracy(accuracy)
+                        .build()
+        );
+
+        return LessonDtos.LessonTestResultResponse.from(result);
+    }
+
+    private boolean isAnswerCorrect(String userAnswer, String correctAnswer) {
+        String user = normalize(userAnswer);
+        String correct = normalize(correctAnswer);
+
+        if (user.equals(correct)) {
+            return true;
+        }
+
+        int distance = levenshteinDistance(user, correct);
+
+        if (correct.length() <= 4) {
+            return distance <= 1;
+        }
+
+        if (correct.length() <= 8) {
+            return distance <= 2;
+        }
+
+        return distance <= 3;
+    }
+
+    private String normalize(String value) {
+        return value == null
+                ? ""
+                : value.trim()
+                .toLowerCase()
+                .replace("ё", "е")
+                .replaceAll("\\s+", " ");
+    }
+
+    private int levenshteinDistance(String a, String b) {
+        int[][] dp = new int[a.length() + 1][b.length() + 1];
+
+        for (int i = 0; i <= a.length(); i++) {
+            dp[i][0] = i;
+        }
+
+        for (int j = 0; j <= b.length(); j++) {
+            dp[0][j] = j;
+        }
+
+        for (int i = 1; i <= a.length(); i++) {
+            for (int j = 1; j <= b.length(); j++) {
+                int cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+
+                dp[i][j] = Math.min(
+                        Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1),
+                        dp[i - 1][j - 1] + cost
+                );
+            }
+        }
+
+        return dp[a.length()][b.length()];
     }
 }
