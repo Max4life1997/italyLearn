@@ -45,6 +45,16 @@ public class LessonService {
     public LessonDtos.LessonResponse createLesson(LessonDtos.CreateLessonRequest request) {
         User teacher = userService.currentUser();
 
+        if (lessonRepository.existsByTitleIgnoreCaseAndStudentId(
+                request.title(),
+                request.studentId()
+        )) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "У ученика уже есть урок с таким названием"
+            );
+        }
+
         if (teacher.getRole() != Role.TEACHER) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Only TEACHER can create lessons");
         }
@@ -162,6 +172,113 @@ public class LessonService {
         );
 
         return LessonDtos.LessonTestResultResponse.from(result);
+    }
+
+    public void deleteLesson(Long lessonId) {
+        User currentUser = userService.currentUser();
+
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Lesson not found"));
+
+        boolean isAdmin = currentUser.getRole() == Role.ADMIN;
+        boolean isLessonTeacher =
+                currentUser.getRole() == Role.TEACHER
+                        && lesson.getTeacher().getId().equals(currentUser.getId());
+
+        if (!isAdmin && !isLessonTeacher) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only ADMIN or lesson TEACHER can delete lesson");
+        }
+
+        lessonRepository.delete(lesson);
+    }
+
+    public LessonDtos.LessonResponse updateLesson(
+            Long lessonId,
+            LessonDtos.UpdateLessonRequest request
+    ) {
+        User currentUser = userService.currentUser();
+
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Lesson not found"));
+
+        boolean isAdmin = currentUser.getRole() == Role.ADMIN;
+        boolean isLessonTeacher =
+                currentUser.getRole() == Role.TEACHER
+                        && lesson.getTeacher().getId().equals(currentUser.getId());
+
+        if (!isAdmin && !isLessonTeacher) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only ADMIN or lesson TEACHER can update lesson");
+        }
+
+        String title = request.title() == null ? "" : request.title().trim();
+
+        if (title.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Название урока обязательно");
+        }
+
+        if (!lesson.getTitle().equalsIgnoreCase(title)
+                && lessonRepository.existsByTitleIgnoreCaseAndStudentId(title, lesson.getStudent().getId())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "У ученика уже есть урок с таким названием");
+        }
+
+        lesson.setTitle(title);
+        lesson.setTeacherComment(request.teacherComment());
+
+        return LessonDtos.LessonResponse.from(lessonRepository.save(lesson));
+    }
+
+    public LessonDtos.LessonResponse removeWordFromLesson(Long lessonId, Long wordId) {
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Lesson not found"));
+
+        User teacher = userService.currentUser();
+
+        if (teacher.getRole() != Role.TEACHER ||
+                !lesson.getTeacher().getId().equals(teacher.getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only lesson teacher can remove words");
+        }
+
+        lesson.getWords().removeIf(word -> word.getId().equals(wordId));
+
+        return LessonDtos.LessonResponse.from(lessonRepository.save(lesson));
+    }
+
+    public LessonDtos.LessonResponse updateWordInLesson(
+            Long lessonId,
+            Long wordId,
+            LessonDtos.AddWordRequest request
+    ) {
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Lesson not found"));
+
+        User teacher = userService.currentUser();
+
+        if (teacher.getRole() != Role.TEACHER ||
+                !lesson.getTeacher().getId().equals(teacher.getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only lesson teacher can update words");
+        }
+
+        Word word = lesson.getWords()
+                .stream()
+                .filter(w -> w.getId().equals(wordId))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Word not found in lesson"));
+
+        if (request.original() == null || request.original().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Введите слово");
+        }
+
+        if (request.translation() == null || request.translation().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Введите перевод");
+        }
+
+        word.setOriginal(request.original().trim());
+        word.setTranslation(request.translation().trim());
+        word.setLevel(request.level());
+
+        wordRepository.save(word);
+
+        return LessonDtos.LessonResponse.from(lessonRepository.save(lesson));
     }
 
     private boolean isAnswerCorrect(String userAnswer, String correctAnswer) {
