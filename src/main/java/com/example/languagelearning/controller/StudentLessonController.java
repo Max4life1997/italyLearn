@@ -3,6 +3,7 @@ package com.example.languagelearning.controller;
 import com.example.languagelearning.dto.LessonDtos;
 import com.example.languagelearning.service.LessonService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;

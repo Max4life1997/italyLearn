@@ -8,4 +8,9 @@ import java.util.List;
 public interface LessonRepository extends JpaRepository<Lesson, Long> {
     List<Lesson> findByTeacherId(Long teacherId);
     List<Lesson> findByStudentId(Long studentId);
+
+    boolean existsByTitleIgnoreCaseAndStudentId(
+            String title,
+            Long studentId
+    );
 }

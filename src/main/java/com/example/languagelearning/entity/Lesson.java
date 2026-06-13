@@ -1,5 +1,6 @@
 package com.example.languagelearning.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -34,6 +35,9 @@ public class Lesson {
 
     @ManyToOne
     private User teacher;
+
+    @Column(length = 2000)
+    private String teacherComment;
 
     @ManyToOne
     private User student;

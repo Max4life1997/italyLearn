@@ -4,12 +4,14 @@ import com.example.languagelearning.entity.Lesson;
 import com.example.languagelearning.entity.LessonTestResult;
 import com.example.languagelearning.entity.Level;
 import com.example.languagelearning.entity.Word;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.List;
 
 public class LessonDtos {
 
     public record CreateLessonRequest(
+            @NotBlank(message = "Название урока обязательно")
             String title,
             Long studentId
     ) {}
@@ -20,9 +22,15 @@ public class LessonDtos {
             Level level
     ) {}
 
+    public record UpdateLessonRequest(
+            String title,
+            String teacherComment
+    ) {}
+
     public record LessonResponse(
             Long id,
             String title,
+            String teacherComment,
             Long teacherId,
             String teacherName,
             Long studentId,
@@ -33,6 +41,7 @@ public class LessonDtos {
             return new LessonResponse(
                     lesson.getId(),
                     lesson.getTitle(),
+                    lesson.getTeacherComment(),
                     lesson.getTeacher().getId(),
                     lesson.getTeacher().getName(),
                     lesson.getStudent().getId(),
