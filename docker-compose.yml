@@ -1,15 +1,45 @@
+version: '3.9'
+
 services:
+
   postgres:
-    image: postgres:16-alpine
-    container_name: language-learning-postgres
+    image: postgres:16
+    container_name: sottosole-postgres
+
     environment:
-      POSTGRES_DB: language_learning
+      POSTGRES_DB: sottosole
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
+
     ports:
       - "5432:5432"
+
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: sottosole-backend
+
+    depends_on:
+      - postgres
+
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/sottosole
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
+    ports:
+      - "8080:8080"
+
+    restart: unless-stopped
 
 volumes:
   postgres_data:

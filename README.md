@@ -33,7 +33,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=postgres
 ## Запуск полностью через Docker
 
 ```bash
-docker compose -f docker-compose.full.yml up --build
+docker compose -f docker-compose.yml up --build
 ```
 
 ## Тестовые пользователи
